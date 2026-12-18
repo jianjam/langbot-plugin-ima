@@ -50,7 +50,7 @@ _DOC_CACHE_MAX_CHARS = 2_000_000
 _MAX_DOWNLOAD_BYTES = 80 * 1024 * 1024
 _MAX_ATTEMPTS = 3
 _RETRY_BASE_DELAY_S = 0.3
-_RETRYABLE_BIZ_CODES = frozenset({110010, 110021})
+_RETRYABLE_BIZ_CODES = frozenset({110010, 110021, 20002, 210003})
 _HTTP_TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=15.0, pool=5.0)
 _DOWNLOAD_TIMEOUT = httpx.Timeout(connect=8.0, read=90.0, write=30.0, pool=5.0)
 
@@ -462,9 +462,36 @@ class ImaClient:
             payload["folder_id"] = folder_id
         return await self._post(f"{_WIKI}/get_knowledge_list", payload)
 
+    # -- knowledge base details --------------------------------------------
+    async def get_knowledge_bases(self, kb_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Detailed info for 1-20 knowledge bases (official ``get_knowledge_base``)."""
+        ids: list[str] = []
+        for kb_id in kb_ids or []:
+            value = str(kb_id or "").strip()
+            if value and value not in ids:
+                ids.append(value)
+        if not ids:
+            return {}
+        data = await self._post(f"{_WIKI}/get_knowledge_base", {"ids": ids[:20]})
+        infos = data.get("infos")
+        if not isinstance(infos, dict):
+            return {}
+        return {str(key): value for key, value in infos.items() if isinstance(value, dict)}
+
     # -- documents ---------------------------------------------------------
     async def get_media_info(self, media_id: str) -> dict[str, Any]:
         return await self._post(f"{_WIKI}/get_media_info", {"media_id": media_id})
+
+    async def read_note_text(self, note_id: str) -> str:
+        """Plain-text content of one ima note (official ``get_doc_content``)."""
+        note_id = (note_id or "").strip()
+        if not note_id:
+            raise ImaApiError(-1, "缺少 note_id")
+        data = await self._post(
+            f"{_NOTE}/get_doc_content",
+            {"note_id": note_id, "target_content_format": 0},
+        )
+        return str(data.get("content") or "")
 
     async def _fetch_media_text(self, media_id: str) -> DocumentText:
         info = await self.get_media_info(media_id)
@@ -475,11 +502,7 @@ class ImaClient:
         title = ""
         if media_type == 11 and note_info and note_info.get("notebook_id"):
             note_id = str(note_info["notebook_id"]).strip()
-            data = await self._post(
-                f"{_NOTE}/get_doc_content",
-                {"note_id": note_id, "target_content_format": 0},
-            )
-            text = str(data.get("content") or "")
+            text = await self.read_note_text(note_id)
             source = "note"
         else:
             url = str((url_info or {}).get("url") or "").strip()
@@ -552,7 +575,47 @@ class ImaClient:
         offset: int = 0,
         scope_key: str | None = None,
     ) -> dict[str, Any]:
-        """Read a document, returning either query-focused excerpts or a page.
+        """Read a knowledge-base document (query excerpts, or a page without query)."""
+        doc = await self.get_document(media_id)
+        return await self._read_extracted(
+            doc, query=query, max_chars=max_chars, offset=offset, scope_key=scope_key
+        )
+
+    async def read_note(
+        self,
+        note_id: str,
+        *,
+        query: str = "",
+        max_chars: int = 6000,
+        offset: int = 0,
+        scope_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Read an ima note by ``note_id`` with the same excerpt / ledger pipeline."""
+        note_id = (note_id or "").strip()
+        text = (await self.read_note_text(note_id)).strip()
+        if not text:
+            raise DocumentUnavailableError("该笔记没有可读取的文本内容（可能为空或已被删除）")
+        doc = DocumentText(
+            media_id=f"note:{note_id}",
+            title="",
+            media_type=11,
+            text=text,
+            source="note",
+        )
+        return await self._read_extracted(
+            doc, query=query, max_chars=max_chars, offset=offset, scope_key=scope_key
+        )
+
+    async def _read_extracted(
+        self,
+        doc: DocumentText,
+        *,
+        query: str = "",
+        max_chars: int = 6000,
+        offset: int = 0,
+        scope_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Return query-focused excerpts or a page of an already extracted document.
 
         ``scope_key`` identifies the user query this read belongs to (LangBot's
         ``query_uuid``). When given, the per-query read ledger makes repeated
@@ -560,7 +623,7 @@ class ImaClient:
         ``already_read`` result instead of letting an agent fish for content
         with endless reworded queries.
         """
-        doc = await self.get_document(media_id)
+        media_key = doc.media_id
         text = doc.text
         total = len(text)
         offset = max(0, min(_to_int(offset, 0), total))
@@ -580,11 +643,11 @@ class ImaClient:
                     return gated
                 return self._excerpt_result(doc, content, windows, matched_terms, ranges)
 
-        result: dict[str, Any] = {
-            "title": doc.title,
-            "media_type": doc.media_type,
-            "total_chars": total,
-        }
+        result: dict[str, Any] = {}
+        if doc.title:
+            result["title"] = doc.title
+        result["media_type"] = doc.media_type
+        result["total_chars"] = total
         content = text[offset : offset + max_chars]
         next_offset = offset + len(content)
         result["mode"] = "page"
@@ -604,7 +667,7 @@ class ImaClient:
             )
         if scope_key is not None and content:
             async with self._read_ledger_lock:
-                state = self._scope_doc_state(scope_key, media_id, create=True)
+                state = self._scope_doc_state(scope_key, media_key, create=True)
                 if state is not None:
                     state.ranges.append((offset, offset + len(content)))
                     state.served_chars += len(content)
@@ -660,15 +723,19 @@ class ImaClient:
         skipped: int = 0,
     ) -> dict[str, Any]:
         total = len(doc.text)
-        result: dict[str, Any] = {
-            "title": doc.title,
-            "media_type": doc.media_type,
-            "total_chars": total,
-            "mode": "excerpt",
-            "content": content,
-            "matched_windows": windows,
-            "excerpt_ranges": [[start, end] for start, end in ranges],
-        }
+        result: dict[str, Any] = {}
+        if doc.title:
+            result["title"] = doc.title
+        result.update(
+            {
+                "media_type": doc.media_type,
+                "total_chars": total,
+                "mode": "excerpt",
+                "content": content,
+                "matched_windows": windows,
+                "excerpt_ranges": [[start, end] for start, end in ranges],
+            }
+        )
         if matched_terms:
             result["matched_terms"] = matched_terms[:12]
         if total <= len(content) + 400 and not skipped:
@@ -729,20 +796,25 @@ class ImaClient:
                     "served_ranges 为已读位置），本次查询没有新的相关内容。"
                     "请直接基于此前已读取的内容作答，不要反复调用本工具重读本文档。"
                 )
-            return {
-                "title": doc.title,
-                "media_type": doc.media_type,
-                "total_chars": total,
-                "mode": "excerpt",
-                "already_read": True,
-                "content": "",
-                "matched_windows": 0,
-                "excerpt_ranges": [],
-                "served_ranges": [[start, end] for start, end in state.ranges][:40],
-                "served_excerpts": state.excerpt_calls,
-                "served_chars": state.served_chars,
-                "note": note,
-            }
+            already: dict[str, Any] = {}
+            if doc.title:
+                already["title"] = doc.title
+            already.update(
+                {
+                    "media_type": doc.media_type,
+                    "total_chars": total,
+                    "mode": "excerpt",
+                    "already_read": True,
+                    "content": "",
+                    "matched_windows": 0,
+                    "excerpt_ranges": [],
+                    "served_ranges": [[start, end] for start, end in state.ranges][:40],
+                    "served_excerpts": state.excerpt_calls,
+                    "served_chars": state.served_chars,
+                    "note": note,
+                }
+            )
+            return already
 
         fresh_content = self._render_ranges(text, fresh)
         if not fresh_content.strip():
@@ -760,6 +832,55 @@ class ImaClient:
             fresh,
             skipped=skipped,
         )
+
+    # -- notes (read-only) -------------------------------------------------
+    async def list_notebooks(self, *, cursor: str = "", limit: int = 20) -> dict[str, Any]:
+        """List note notebooks / folders (official ``list_notebook``)."""
+        payload = {
+            "cursor": (cursor or "").strip() or "0",
+            "limit": max(1, min(_to_int(limit, 20), 20)),
+        }
+        return await self._post(f"{_NOTE}/list_notebook", payload)
+
+    async def list_notes(
+        self,
+        *,
+        folder_id: str = "",
+        sort_type: int = 0,
+        cursor: str = "",
+        limit: int = 10,
+    ) -> dict[str, Any]:
+        """List notes, optionally inside one notebook (official ``list_note``)."""
+        payload = {
+            "folder_id": (folder_id or "").strip(),
+            "sort_type": max(0, min(_to_int(sort_type, 0), 3)),
+            "cursor": (cursor or "").strip(),
+            "limit": max(1, min(_to_int(limit, 10), 20)),
+        }
+        return await self._post(f"{_NOTE}/list_note", payload)
+
+    async def search_notes(
+        self,
+        query: str,
+        *,
+        search_in: str = "title",
+        offset: int = 0,
+        limit: int = 10,
+    ) -> dict[str, Any]:
+        """Search notes by title or content (official ``search_note``)."""
+        query = (query or "").strip()
+        if not query:
+            raise ImaApiError(-1, "搜索笔记需要提供关键词")
+        content_mode = (search_in or "").strip().lower() in {"content", "body", "text", "fulltext", "full_text"}
+        start = max(0, _to_int(offset, 0))
+        end = start + max(1, min(_to_int(limit, 10), 20))
+        payload: dict[str, Any] = {
+            "search_type": 1 if content_mode else 0,
+            "query_info": {"content": query} if content_mode else {"title": query},
+            "start": start,
+            "end": end,
+        }
+        return await self._post(f"{_NOTE}/search_note", payload)
 
 
 # ---------------------------------------------------------------------------

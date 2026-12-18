@@ -4,14 +4,14 @@ metadata:
   author: jianjam
   name: ima-knowledge
   repository: https://github.com/jianjam/langbot-plugin-ima
-  version: 0.1.4
+  version: 0.2.0
   license: MIT
   compatibility:
     langbot:
       min: "4.12.0"
   description:
-    en_US: 'Connect your Tencent ima knowledge bases to LangBot. Your agent can search documents in your ima knowledge bases and read their full text during chat, powered by the official ima OpenAPI (Client ID + API Key).'
-    zh_Hans: '把腾讯 ima 知识库接入 LangBot。聊天时 Agent 可以在你的 ima 知识库里检索文档、读取文档正文并基于内容回答，使用 ima 官方 OpenAPI（Client ID + API Key）。'
+    en_US: 'Connect your Tencent ima knowledge bases and notes to LangBot. Your agent can search documents in your ima knowledge bases, read their full text, and search or read your ima notes — powered by the official ima OpenAPI (Client ID + API Key).'
+    zh_Hans: '把腾讯 ima 知识库与笔记接入 LangBot。聊天时 Agent 可以在你的 ima 知识库里检索文档、读取文档正文，也可以搜索并阅读你的 ima 笔记，使用 ima 官方 OpenAPI（Client ID + API Key）。'
   label:
     en_US: IMA Knowledge
     zh_Hans: IMA 知识库

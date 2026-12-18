@@ -1,4 +1,4 @@
-"""Tool: read a document's text from an ima knowledge base (query-focused)."""
+"""Tool: read a knowledge-base document or an ima note (query-focused)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,15 @@ class ImaReadDocument(Tool):
         query_uuid: str | None = None,
     ) -> str:
         try:
-            media_id = parse_str(params, "media_id", required=True, max_len=512)
+            media_id = parse_str(params, "media_id", default="", max_len=512)
+            note_id = parse_str(params, "note_id", default="", max_len=512)
+            if not media_id and not note_id:
+                return fail_result(
+                    "需要提供 media_id（知识库文档，来自 ima_search_documents / ima_list_documents）"
+                    "或 note_id（ima 笔记，来自 ima_search_notes / ima_list_notes）之一。"
+                )
+            if media_id and note_id:
+                return fail_result("media_id 和 note_id 只能传一个。")
             if media_id.startswith("folder_"):
                 return fail_result(
                     "该 ID 是文件夹而不是文档；请用 ima_list_documents(folder_id=...) 浏览文件夹里的文件。"
@@ -42,13 +50,23 @@ class ImaReadDocument(Tool):
             offset = parse_int(params, "offset", default=0, minimum=0)
 
             client = client_from_config(self.get_plugin_config())
-            result = await client.read_document(
-                media_id,
-                query=query,
-                max_chars=max_chars,
-                offset=offset,
-                scope_key=query_uuid if isinstance(query_uuid, str) else None,
-            )
+            scope_key = query_uuid if isinstance(query_uuid, str) else None
+            if note_id:
+                result = await client.read_note(
+                    note_id,
+                    query=query,
+                    max_chars=max_chars,
+                    offset=offset,
+                    scope_key=scope_key,
+                )
+            else:
+                result = await client.read_document(
+                    media_id,
+                    query=query,
+                    max_chars=max_chars,
+                    offset=offset,
+                    scope_key=scope_key,
+                )
         except Exception as exc:  # noqa: BLE001 - must always return a tool result
             return error_result(exc)
 

@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Tool
+metadata:
+  name: ima_search_notes
+  label:
+    en_US: IMA Search Notes
+    zh_Hans: IMA 搜索笔记
+  description:
+    en_US: 'Search the user''s IMA notes by title or by full text.'
+    zh_Hans: '按标题或正文全文搜索用户 ima 笔记。'
+spec:
+  parameters:
+    type: object
+    properties:
+      query:
+        type: string
+        description: 'Search keywords. Short, specific terms work best.'
+      search_in:
+        type: string
+        enum: [title, content]
+        description: 'Where to search: "title" (default, matches note titles) or "content" (matches note bodies).'
+      offset:
+        type: integer
+        minimum: 0
+        description: 'Result offset for pagination (default 0); pass next_offset from the previous call.'
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 20
+        description: 'Maximum results to return (default 10).'
+    required:
+      - query
+  llm_prompt: |
+    Search the user's personal ima notes (ima.qq.com) by title or by full text.
+
+    Notes are private content: only search them when the user explicitly asks about
+    their notes (e.g. "找一下我记的关于 XX 的笔记").
+
+    How to use:
+    - `search_in="title"` (default) matches note titles; `search_in="content"` searches
+      note bodies. If a title search finds nothing, retry with `search_in="content"` or
+      shorter / synonym keywords.
+    - Each result has note_id, title, summary, notebook, updated (and maybe `highlight`).
+    - To read a note's text, call ima_read_document with that `note_id` (and a `query`
+      with the user's key terms for excerpts).
+    - If `has_more` is true, call again with `offset` = next_offset.
+    - Never show note_id to the user.
+
+    Returns JSON:
+    {"ok": true, "query": "...", "search_in": "title", "total": 3,
+     "notes": [{"note_id": "...", "title": "...", "summary": "...", "notebook": "...",
+                "updated": "2026-12-18 22:10"}], "has_more": false}
+
+    Privacy rules:
+    - When the result contains `privacy_hint` (group chat), only show note titles and
+      summaries — never quote note bodies.
+    - Do not reveal note content unless the user asked about their notes.
+execution:
+  python:
+    path: ima_search_notes.py
+    attr: ImaSearchNotes

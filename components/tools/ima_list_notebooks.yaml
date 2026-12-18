@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Tool
+metadata:
+  name: ima_list_notebooks
+  label:
+    en_US: IMA List Notebooks
+    zh_Hans: IMA 笔记本列表
+  description:
+    en_US: 'List the notebooks (folders) in the user''s IMA notes, with note counts.'
+    zh_Hans: '列出用户 ima 笔记中的全部笔记本（分类/文件夹）及各自的笔记数量。'
+spec:
+  parameters:
+    type: object
+    properties:
+      cursor:
+        type: string
+        description: 'Optional pagination cursor: pass next_cursor from the previous call to get the next page.'
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 20
+        description: 'Notebooks per page (default 20).'
+    required: []
+  llm_prompt: |
+    List the notebooks (分类 / 文件夹) of the user's personal ima notes (ima.qq.com).
+
+    Notes are private content: only access them when the user explicitly asks about
+    their notes or notebooks.
+
+    Use this when the user asks which note notebooks exist, or before ima_list_notes
+    when you need the notebook_id of a notebook by name.
+
+    Returns JSON:
+    {"ok": true, "notebooks": [{"notebook_id": "...", "name": "会议纪要", "notes": 12,
+      "type": "user", "updated": "2026-12-18 22:10"}, ...], "has_more": false}
+
+    - Pass a notebook's notebook_id to ima_list_notes to list the notes inside it.
+    - If `has_more` is true, call again with `cursor` = next_cursor.
+    - type: "user" = user-created notebook, "all" = all-notes root, "uncategorized" = unfiled.
+    - Never show notebook_id to the user; refer to notebooks by name.
+
+    Privacy rules:
+    - In group chats (when the result contains `privacy_hint`), only show titles and
+      summaries — never quote note bodies.
+    - Do not reveal note content unless the user asked about their notes.
+execution:
+  python:
+    path: ima_list_notebooks.py
+    attr: ImaListNotebooks
