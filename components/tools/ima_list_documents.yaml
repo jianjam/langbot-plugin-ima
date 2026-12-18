@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Tool
+metadata:
+  name: ima_list_documents
+  label:
+    en_US: IMA List Documents
+    zh_Hans: IMA 浏览知识库
+  description:
+    en_US: 'Browse files and folders inside a knowledge base of the user''s IMA account.'
+    zh_Hans: '浏览用户 ima 某个知识库（或其中文件夹）里的文件与子文件夹列表。'
+spec:
+  parameters:
+    type: object
+    properties:
+      knowledge_base:
+        type: string
+        description: 'Name (or ID) of the knowledge base to browse, e.g. "产品文档" or "学习笔记".'
+      folder_id:
+        type: string
+        description: 'Optional. Folder ID returned by a previous ima_list_documents / ima_search_documents call, to browse inside that folder. Omit for the knowledge base root.'
+      cursor:
+        type: string
+        description: 'Optional pagination cursor: pass the next_cursor returned by the previous call to get the next page.'
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 50
+        description: 'Items per page (default 20).'
+    required:
+      - knowledge_base
+  llm_prompt: |
+    Browse files and folders inside a knowledge base of the user's Tencent IMA account.
+
+    Use this when:
+    - you know the knowledge base (e.g. "产品文档") but title search did not find the document;
+    - you want to see what documents exist in a knowledge base;
+    - you need to list the contents of a folder (pass its `folder_id`).
+
+    Returns JSON:
+    {"ok": true, "knowledge_base": "产品文档", "path": ["产品文档"],
+     "items": [{"kind": "folder", "name": "参考资料", "folder_id": "...", "files": 12, "folders": 0},
+               {"kind": "file", "title": "user_manual.pdf", "media_id": "...", "media_type": 1, "type": "pdf"}],
+     "has_more": false}
+
+    - To browse a folder, call again with the same `knowledge_base` and `folder_id` set to the
+      folder's `folder_id`.
+    - To read a file, call `ima_read_document` with its `media_id`.
+    - If `has_more` is true, call again with `cursor` = the returned `next_cursor`.
+    - Never show folder_id / media_id to the user; refer to documents by title.
+execution:
+  python:
+    path: ima_list_documents.py
+    attr: ImaListDocuments

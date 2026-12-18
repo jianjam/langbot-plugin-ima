@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Tool
+metadata:
+  name: ima_list_knowledge_bases
+  label:
+    en_US: IMA Knowledge Bases
+    zh_Hans: IMA 知识库列表
+  description:
+    en_US: 'List the knowledge bases (知识库) in the user''s Tencent IMA account.'
+    zh_Hans: '列出用户腾讯 ima 账号下的全部知识库（名称、文档数量、描述）。'
+spec:
+  parameters:
+    type: object
+    properties: {}
+    required: []
+  llm_prompt: |
+    List all knowledge bases in the user's Tencent IMA (ima.qq.com) account.
+
+    IMA is the user's personal knowledge base service. Each knowledge base holds many
+    documents (PDF, Word, PPT, Excel, Markdown, TXT, HTML, notes, web pages...).
+
+    Call this tool when you do not know which knowledge base to search, or when the user
+    asks what knowledge bases exist.
+
+    Returns JSON:
+    {"ok": true, "count": 3, "knowledge_bases": [{"name": "产品文档", "documents": 120}, ...]}
+    Use a knowledge base's "name" as the `knowledge_base` parameter of
+    ima_search_documents / ima_list_documents.
+    Never show internal IDs to the user.
+execution:
+  python:
+    path: ima_list_knowledge_bases.py
+    attr: ImaListKnowledgeBases

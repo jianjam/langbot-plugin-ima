@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Plugin
+metadata:
+  author: jianjam
+  name: ima-knowledge
+  repository: https://github.com/jianjam/langbot-plugin-ima
+  version: 0.1.4
+  license: MIT
+  compatibility:
+    langbot:
+      min: "4.12.0"
+  description:
+    en_US: 'Connect your Tencent ima knowledge bases to LangBot. Your agent can search documents in your ima knowledge bases and read their full text during chat, powered by the official ima OpenAPI (Client ID + API Key).'
+    zh_Hans: '把腾讯 ima 知识库接入 LangBot。聊天时 Agent 可以在你的 ima 知识库里检索文档、读取文档正文并基于内容回答，使用 ima 官方 OpenAPI（Client ID + API Key）。'
+  label:
+    en_US: IMA Knowledge
+    zh_Hans: IMA 知识库
+  icon: assets/icon.svg
+spec:
+  # The plugin only talks to https://ima.qq.com with its own credential and needs
+  # no LangBot capabilities or workspace operations. Declaring the (empty)
+  # permission set puts it in strict mode instead of legacy compatibility mode.
+  permissions: {}
+  config:
+    - name: ima_client_id
+      type: string
+      label:
+        en_US: IMA Client ID
+        zh_Hans: IMA Client ID
+      description:
+        en_US: 'Client ID of your ima OpenAPI credential. Create it at https://ima.qq.com/agent-interface'
+        zh_Hans: 'ima OpenAPI 凭证的 Client ID，在 https://ima.qq.com/agent-interface 生成。'
+      required: true
+      default: ''
+    - name: ima_api_key
+      type: string
+      label:
+        en_US: IMA API Key
+        zh_Hans: IMA API Key
+      description:
+        en_US: 'API Key of your ima OpenAPI credential (shown only once when generated at https://ima.qq.com/agent-interface).'
+        zh_Hans: 'ima OpenAPI 凭证的 API Key（在 https://ima.qq.com/agent-interface 生成时只显示一次）。'
+      required: true
+      default: ''
+  components:
+    Tool:
+      fromDirs:
+        - path: components/tools/
+execution:
+  python:
+    path: main.py
+    attr: ImaKnowledge
