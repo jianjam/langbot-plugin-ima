@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Tool
+metadata:
+  name: ima_list_addable_knowledge_bases
+  label:
+    en_US: IMA Addable Knowledge Bases
+    zh_Hans: IMA 可添加的知识库
+  description:
+    en_US: 'List the knowledge bases the user has permission to add content to (read-only query).'
+    zh_Hans: '列出用户有权限添加内容的知识库（只读查询，本插件不会写入）。'
+spec:
+  parameters:
+    type: object
+    properties:
+      cursor:
+        type: string
+        description: 'Optional pagination cursor: pass next_cursor from the previous call to get the next page.'
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 50
+        description: 'Knowledge bases per page (default 20).'
+    required: []
+  llm_prompt: |
+    List the knowledge bases the user has permission to add content to in their
+    Tencent IMA (ima.qq.com) account.
+
+    Use this only when the user asks which of their knowledge bases accept uploads /
+    additions (e.g. "哪些知识库我可以往里加东西"). To list ALL knowledge bases use
+    ima_list_knowledge_bases instead; to get details of one knowledge base use
+    ima_get_knowledge_base.
+
+    Note: this LangBot plugin is read-only — it cannot actually upload or add content;
+    do not promise to add anything to these knowledge bases.
+
+    Returns JSON:
+    {"ok": true, "count": 2, "knowledge_bases": [{"name": "产品文档"}, {"name": "学习笔记"}],
+     "has_more": false}
+
+    - If `has_more` is true, call again with `cursor` = next_cursor.
+    - Refer to knowledge bases by name only; never show internal IDs.
+execution:
+  python:
+    path: ima_list_addable_knowledge_bases.py
+    attr: ImaListAddableKnowledgeBases

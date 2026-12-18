@@ -14,6 +14,7 @@
 |---|---|
 | `ima_list_knowledge_bases` | 列出 ima 账号下的全部知识库（名称、文档数量、描述）。 |
 | `ima_get_knowledge_base` | 获取单个知识库的详细信息（描述、文档数量、推荐问题）。 |
+| `ima_list_addable_knowledge_bases` | 列出有权限添加内容的知识库（只读查询，本插件不会写入）。 |
 | `ima_search_documents` | 在某个知识库（或全部知识库）中按标题 / 关键词搜索文档。 |
 | `ima_list_documents` | 浏览知识库里的文件夹与文件（支持子文件夹、翻页）。 |
 | `ima_read_document` | 读取知识库文档（PDF / Word / PPT / Excel / Markdown / TXT / HTML / 笔记 / 网页）或 ima 笔记的正文；填 `query` 时只返回最相关的片段。 |

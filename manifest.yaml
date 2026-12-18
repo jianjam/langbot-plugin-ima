@@ -4,7 +4,7 @@ metadata:
   author: jianjam
   name: ima-knowledge
   repository: https://github.com/jianjam/langbot-plugin-ima
-  version: 0.2.0
+  version: 0.2.1
   license: MIT
   compatibility:
     langbot:

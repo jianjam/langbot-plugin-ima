@@ -14,6 +14,7 @@ Once installed and configured, you can ask the bot about the documents in your i
 |---|---|
 | `ima_list_knowledge_bases` | List all knowledge bases in your ima account (name, document count, description). |
 | `ima_get_knowledge_base` | Get detailed information about one knowledge base (description, document count, recommended questions). |
+| `ima_list_addable_knowledge_bases` | List the knowledge bases the user has permission to add content to (read-only query). |
 | `ima_search_documents` | Search documents by title / keyword in one knowledge base or across all of them. |
 | `ima_list_documents` | Browse files and folders inside a knowledge base (subfolders and pagination supported). |
 | `ima_read_document` | Read a knowledge-base document (PDF, Word, PPT, Excel, Markdown, TXT, HTML, notes, web pages) or an ima note (by `note_id`); with `query` only the most relevant excerpts are returned. |

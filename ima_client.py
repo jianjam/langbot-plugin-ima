@@ -478,6 +478,16 @@ class ImaClient:
             return {}
         return {str(key): value for key, value in infos.items() if isinstance(value, dict)}
 
+    async def list_addable_knowledge_bases(
+        self, *, cursor: str = "", limit: int = 20
+    ) -> dict[str, Any]:
+        """Knowledge bases the credential may add content to (official ``get_addable_knowledge_base_list``)."""
+        payload = {
+            "cursor": (cursor or "").strip(),
+            "limit": max(1, min(_to_int(limit, 20), 50)),
+        }
+        return await self._post(f"{_WIKI}/get_addable_knowledge_base_list", payload)
+
     # -- documents ---------------------------------------------------------
     async def get_media_info(self, media_id: str) -> dict[str, Any]:
         return await self._post(f"{_WIKI}/get_media_info", {"media_id": media_id})
